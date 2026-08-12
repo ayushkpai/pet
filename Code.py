@@ -1,861 +1,1099 @@
 import tkinter as tk
 import random
-import math
 
-WIDTH = 420
-HEIGHT = 500
-
-BODY = "#8BD3FF"
-BODY_DARK = "#55B5E8"
-BELLY = "#D5F3FF"
-INNER_EAR = "#FF9FC8"
-BLACK = "#24212B"
-WHITE = "#FFFFFF"
-PINK = "#FF82B2"
-RED = "#FF607A"
-YELLOW = "#FFE477"
-SHADOW = "#111111"
-TRANSPARENT = "#101010"
+WIDTH = 900
+HEIGHT = 650
 
 root = tk.Tk()
-root.title("Mochi")
-root.geometry(f"{WIDTH}x{HEIGHT}+800+400")
-root.overrideredirect(True)
-root.attributes("-topmost", True)
+root.title("Virtual Pet")
+root.geometry(f"{WIDTH}x{HEIGHT}")
+root.resizable(False, False)
+root.configure(bg="#F4EDFF")
 
-try:
-    root.wm_attributes("-transparentcolor", TRANSPARENT)
-except tk.TclError:
-    pass
+pets = {
+    "Cat": {
+        "body": "#8BD3FF",
+        "dark": "#55B5E8",
+        "belly": "#D5F3FF",
+        "inner": "#FF9FC8"
+    },
+    "Dog": {
+        "body": "#D99A6C",
+        "dark": "#A96F48",
+        "belly": "#F4C9A3",
+        "inner": "#C9825B"
+    }
+}
 
-root.configure(bg=TRANSPARENT)
+outfits = [
+    "None",
+    "Bow",
+    "Crown",
+    "Glasses",
+    "Scarf"
+]
+
+selected_pet = "Cat"
+pet_name = "Pet"
+outfit = "None"
+
+hunger = 75
+happiness = 75
+energy = 75
+
+current_screen = "selection"
 
 canvas = tk.Canvas(
     root,
     width=WIDTH,
     height=HEIGHT,
-    bg=TRANSPARENT,
+    bg="#F4EDFF",
     highlightthickness=0
 )
 
 canvas.pack()
 
-pet_x = 210
-pet_y = 245
 
-drag_x = 0
-drag_y = 0
+def clear_screen():
+    canvas.delete("all")
 
-eyes_closed = False
-sleeping = False
-happy = False
-tongue_out = False
-jumping = False
+    for widget in root.winfo_children():
+        if isinstance(widget, tk.Button):
+            widget.destroy()
 
-blink_job = None
-behavior_job = None
+def make_button(
+    text,
+    x,
+    y,
+    command,
+    color="#8D72E1"
+):
+    button = tk.Button(
+        root,
+        text=text,
+        command=command,
+        font=("Arial", 13, "bold"),
+        bg=color,
+        fg="white",
+        activebackground="#6E55C7",
+        activeforeground="white",
+        relief="flat",
+        bd=0,
+        padx=16,
+        pady=8,
+        cursor="hand2"
+    )
 
-tail_phase = 0
-idle_phase = 0
-jump_phase = 0
+    button.place(
+        x=x,
+        y=y
+    )
 
-shadow = canvas.create_oval(
-    80, 430,
-    340, 470,
-    fill=SHADOW,
-    outline=""
-)
+    return button
 
-tail = canvas.create_line(
-    320, 350,
-    370, 320,
-    385, 270,
-    365, 235,
-    fill=BODY_DARK,
-    width=25,
-    smooth=True,
-    capstyle=tk.ROUND
-)
 
-tail_tip = canvas.create_oval(
-    350, 220,
-    385, 255,
-    fill=BODY,
-    outline=""
-)
+def show_message(
+    text,
+    color="#5D4E78"
+):
+    canvas.delete("message")
 
-ear_left = canvas.create_polygon(
-    105, 150,
-    95, 65,
-    190, 120,
-    fill=BODY,
-    outline=BODY_DARK,
-    width=4
-)
-
-ear_right = canvas.create_polygon(
-    230, 120,
-    325, 65,
-    315, 155,
-    fill=BODY,
-    outline=BODY_DARK,
-    width=4
-)
-
-inner_left = canvas.create_polygon(
-    110, 125,
-    108, 88,
-    160, 120,
-    fill=INNER_EAR,
-    outline=""
-)
-
-inner_right = canvas.create_polygon(
-    255, 120,
-    310, 88,
-    305, 130,
-    fill=INNER_EAR,
-    outline=""
-)
-
-body = canvas.create_oval(
-    75, 100,
-    345, 425,
-    fill=BODY,
-    outline=BODY_DARK,
-    width=4
-)
-
-belly = canvas.create_oval(
-    135, 285,
-    285, 420,
-    fill=BELLY,
-    outline=""
-)
-
-foot_left = canvas.create_oval(
-    85, 380,
-    175, 450,
-    fill=BODY_DARK,
-    outline=""
-)
-
-foot_right = canvas.create_oval(
-    245, 380,
-    335, 450,
-    fill=BODY_DARK,
-    outline=""
-)
-
-paw_left = canvas.create_oval(
-    100, 395,
-    165, 435,
-    fill=BODY,
-    outline=""
-)
-
-paw_right = canvas.create_oval(
-    255, 395,
-    320, 435,
-    fill=BODY,
-    outline=""
-)
-
-eye_left = canvas.create_oval(
-    125, 185,
-    180, 260,
-    fill=WHITE,
-    outline=BLACK,
-    width=3
-)
-
-eye_right = canvas.create_oval(
-    240, 185,
-    295, 260,
-    fill=WHITE,
-    outline=BLACK,
-    width=3
-)
-
-pupil_left = canvas.create_oval(
-    143, 215,
-    166, 247,
-    fill=BLACK,
-    outline=""
-)
-
-pupil_right = canvas.create_oval(
-    258, 215,
-    281, 247,
-    fill=BLACK,
-    outline=""
-)
-
-highlight_left = canvas.create_oval(
-    149, 219,
-    157, 227,
-    fill=WHITE,
-    outline=""
-)
-
-highlight_right = canvas.create_oval(
-    264, 219,
-    272, 227,
-    fill=WHITE,
-    outline=""
-)
-
-cheek_left = canvas.create_oval(
-    90, 275,
-    135, 300,
-    fill=PINK,
-    outline=""
-)
-
-cheek_right = canvas.create_oval(
-    285, 275,
-    330, 300,
-    fill=PINK,
-    outline=""
-)
-
-mouth_normal = canvas.create_arc(
-    175, 270,
-    245, 325,
-    start=205,
-    extent=130,
-    style=tk.ARC,
-    outline=BLACK,
-    width=4
-)
-
-mouth_happy = canvas.create_arc(
-    170, 265,
-    250, 330,
-    start=200,
-    extent=140,
-    style=tk.ARC,
-    outline=BLACK,
-    width=5,
-    state=tk.HIDDEN
-)
-
-mouth_sad = canvas.create_arc(
-    175, 290,
-    245, 335,
-    start=20,
-    extent=140,
-    style=tk.ARC,
-    outline=BLACK,
-    width=4,
-    state=tk.HIDDEN
-)
-
-tongue = canvas.create_oval(
-    195, 305,
-    225, 345,
-    fill=RED,
-    outline="#D94D67",
-    width=2,
-    state=tk.HIDDEN
-)
-
-tongue_line = canvas.create_line(
-    210, 315,
-    210, 340,
-    fill="#C83F59",
-    width=2,
-    state=tk.HIDDEN
-)
-
-collar = canvas.create_arc(
-    140, 335,
-    280, 415,
-    start=205,
-    extent=130,
-    style=tk.ARC,
-    outline="#FF5795",
-    width=8
-)
-
-bell = canvas.create_oval(
-    200, 380,
-    220, 400,
-    fill=YELLOW,
-    outline="#D5B946",
-    width=2
-)
-
-zzz = canvas.create_text(
-    310,
-    145,
-    text="Z",
-    fill="#C9C2FF",
-    font=("Arial", 20, "bold"),
-    state=tk.HIDDEN
-)
-
-def show(item):
-    canvas.itemconfigure(item, state=tk.NORMAL)
-
-def hide(item):
-    canvas.itemconfigure(item, state=tk.HIDDEN)
-
-def expression_normal():
-    global happy
-
-    happy = False
-
-    hide(mouth_happy)
-    hide(mouth_sad)
-    show(mouth_normal)
-
-    hide(cheek_left)
-    hide(cheek_right)
-
-def expression_happy():
-    global happy
-
-    happy = True
-
-    hide(mouth_normal)
-    hide(mouth_sad)
-    show(mouth_happy)
-
-    show(cheek_left)
-    show(cheek_right)
-
-def close_eyes():
-    global eyes_closed
-
-    if eyes_closed:
-        return
-
-    eyes_closed = True
-
-    hide(eye_left)
-    hide(eye_right)
-    hide(pupil_left)
-    hide(pupil_right)
-    hide(highlight_left)
-    hide(highlight_right)
-
-def open_eyes():
-    global eyes_closed
-
-    eyes_closed = False
-
-    show(eye_left)
-    show(eye_right)
-    show(pupil_left)
-    show(pupil_right)
-    show(highlight_left)
-    show(highlight_right)
-
-def blink():
-    if sleeping:
-        schedule_blink()
-        return
-
-    close_eyes()
+    canvas.create_text(
+        WIDTH // 2,
+        105,
+        text=text,
+        font=("Arial", 20, "bold"),
+        fill=color,
+        tags="message"
+    )
 
     root.after(
-        random.randint(100, 180),
-        open_eyes
+        1800,
+        lambda: canvas.delete("message")
     )
 
-    schedule_blink()
+def draw_pet(
+    cx=450,
+    cy=350,
+    scale=1.0
+):
+    canvas.delete("pet")
 
-def schedule_blink():
-    global blink_job
+    pet = pets[selected_pet]
 
-    blink_job = root.after(
-        random.randint(2200, 5000),
-        blink
+    body = pet["body"]
+    dark = pet["dark"]
+    belly = pet["belly"]
+    inner = pet["inner"]
+
+    def s(number):
+        return number * scale
+
+    canvas.create_oval(
+        cx - s(145),
+        cy + s(125),
+        cx + s(145),
+        cy + s(160),
+        fill="#C7BED5",
+        outline="",
+        tags="pet"
     )
 
-def follow_mouse(event):
-    if sleeping:
+    if selected_pet == "Cat":
+        canvas.create_polygon(
+            cx - s(110),
+            cy - s(100),
+            cx - s(125),
+            cy - s(205),
+            cx - s(30),
+            cy - s(135),
+            fill=body,
+            outline=dark,
+            width=4,
+            tags="pet"
+        )
+
+        canvas.create_polygon(
+            cx + s(30),
+            cy - s(135),
+            cx + s(125),
+            cy - s(205),
+            cx + s(110),
+            cy - s(100),
+            fill=body,
+            outline=dark,
+            width=4,
+            tags="pet"
+        )
+
+        canvas.create_polygon(
+            cx - s(100),
+            cy - s(130),
+            cx - s(107),
+            cy - s(177),
+            cx - s(53),
+            cy - s(140),
+            fill=inner,
+            outline="",
+            tags="pet"
+        )
+
+        canvas.create_polygon(
+            cx + s(53),
+            cy - s(140),
+            cx + s(107),
+            cy - s(177),
+            cx + s(100),
+            cy - s(130),
+            fill=inner,
+            outline="",
+            tags="pet"
+        )
+    else:
+        canvas.create_oval(
+            cx - s(140),
+            cy - s(130),
+            cx - s(45),
+            cy + s(30),
+            fill=dark,
+            outline=dark,
+            width=3,
+            tags="pet"
+        )
+
+        canvas.create_oval(
+            cx + s(45),
+            cy - s(130),
+            cx + s(140),
+            cy + s(30),
+            fill=dark,
+            outline=dark,
+            width=3,
+            tags="pet"
+        )
+
+    canvas.create_oval(
+        cx - s(145),
+        cy - s(120),
+        cx + s(145),
+        cy + s(155),
+        fill=body,
+        outline=dark,
+        width=5,
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(80),
+        cy + s(25),
+        cx + s(80),
+        cy + s(145),
+        fill=belly,
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(130),
+        cy + s(110),
+        cx - s(35),
+        cy + s(175),
+        fill=dark,
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx + s(35),
+        cy + s(110),
+        cx + s(130),
+        cy + s(175),
+        fill=dark,
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(90),
+        cy - s(65),
+        cx - s(35),
+        cy + s(10),
+        fill="white",
+        outline="#24212B",
+        width=3,
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx + s(35),
+        cy - s(65),
+        cx + s(90),
+        cy + s(10),
+        fill="white",
+        outline="#24212B",
+        width=3,
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(70),
+        cy - s(25),
+        cx - s(45),
+        cy + s(8),
+        fill="#24212B",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx + s(45),
+        cy - s(25),
+        cx + s(70),
+        cy + s(8),
+        fill="#24212B",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(65),
+        cy - s(22),
+        cx - s(57),
+        cy - s(14),
+        fill="white",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx + s(50),
+        cy - s(22),
+        cx + s(58),
+        cy - s(14),
+        fill="white",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx - s(112),
+        cy + s(38),
+        cx - s(65),
+        cy + s(65),
+        fill="#FF82B2",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_oval(
+        cx + s(65),
+        cy + s(38),
+        cx + s(112),
+        cy + s(65),
+        fill="#FF82B2",
+        outline="",
+        tags="pet"
+    )
+
+    canvas.create_arc(
+        cx - s(38),
+        cy + s(25),
+        cx + s(38),
+        cy + s(82),
+        start=200,
+        extent=140,
+        style=tk.ARC,
+        outline="#24212B",
+        width=5,
+        tags="pet"
+    )
+
+    if selected_pet == "Dog":
+        canvas.create_oval(
+            cx - s(15),
+            cy + s(18),
+            cx + s(15),
+            cy + s(42),
+            fill="#24212B",
+            outline="",
+            tags="pet"
+        )
+
+    draw_outfit(cx, cy, scale)
+
+def draw_outfit(
+    cx,
+    cy,
+    scale=1.0
+):
+    if outfit == "None":
         return
 
-    mouse_x = event.x
-    mouse_y = event.y
+    if outfit == "Bow":
+        canvas.create_oval(
+            cx - 55 * scale,
+            cy + 70 * scale,
+            cx - 5 * scale,
+            cy + 115 * scale,
+            fill="#FF82B2",
+            outline="",
+            tags="pet"
+        )
 
-    eyes = [
-        (pupil_left, 154, 231),
-        (pupil_right, 270, 231)
+        canvas.create_oval(
+            cx + 5 * scale,
+            cy + 70 * scale,
+            cx + 55 * scale,
+            cy + 115 * scale,
+            fill="#FF82B2",
+            outline="",
+            tags="pet"
+        )
+
+        canvas.create_oval(
+            cx - 12 * scale,
+            cy + 80 * scale,
+            cx + 12 * scale,
+            cy + 105 * scale,
+            fill="#FF607A",
+            outline="",
+            tags="pet"
+        )
+    elif outfit == "Crown":
+        canvas.create_polygon(
+            cx - 70 * scale,
+            cy - 130 * scale,
+            cx - 48 * scale,
+            cy - 180 * scale,
+            cx - 18 * scale,
+            cy - 140 * scale,
+            cx,
+            cy - 190 * scale,
+            cx + 25 * scale,
+            cy - 140 * scale,
+            cx + 55 * scale,
+            cy - 180 * scale,
+            cx + 75 * scale,
+            cy - 125 * scale,
+            fill="#FFE477",
+            outline="#D5B946",
+            width=4,
+            tags="pet"
+        )
+    elif outfit == "Glasses":
+        canvas.create_oval(
+            cx - 105 * scale,
+            cy - 70 * scale,
+            cx - 20 * scale,
+            cy - 15 * scale,
+            fill="#24212B",
+            outline="",
+            tags="pet"
+        )
+
+        canvas.create_oval(
+            cx + 20 * scale,
+            cy - 70 * scale,
+            cx + 105 * scale,
+            cy - 15 * scale,
+            fill="#24212B",
+            outline="",
+            tags="pet"
+        )
+
+        canvas.create_line(
+            cx - 20 * scale,
+            cy - 42 * scale,
+            cx + 20 * scale,
+            cy - 42 * scale,
+            fill="#24212B",
+            width=max(1, int(7 * scale)),
+            tags="pet"
+        )
+    elif outfit == "Scarf":
+        canvas.create_arc(
+            cx - 105 * scale,
+            cy + 50 * scale,
+            cx + 105 * scale,
+            cy + 140 * scale,
+            start=190,
+            extent=160,
+            style=tk.ARC,
+            outline="#FF607A",
+            width=max(1, int(18 * scale)),
+            tags="pet"
+        )
+
+def choose_pet(name):
+    global selected_pet
+    global outfit
+
+    selected_pet = name
+    outfit = "None"
+
+    name_screen()
+
+def selection_screen():
+    global current_screen
+
+    current_screen = "selection"
+
+    clear_screen()
+
+    canvas.create_text(
+        450,
+        70,
+        text="🐾 Choose Your Pet!",
+        font=("Arial", 34, "bold"),
+        fill="#4A3F6B"
+    )
+
+    canvas.create_text(
+        250,
+        140,
+        text="🐱 CAT",
+        font=("Arial", 22, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_preview(
+        250,
+        300,
+        "Cat"
+    )
+
+    make_button(
+        "Choose Cat",
+        185,
+        450,
+        lambda: choose_pet("Cat"),
+        "#6CA9E8"
+    )
+
+    canvas.create_text(
+        650,
+        140,
+        text="🐶 DOG",
+        font=("Arial", 22, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_preview(
+        650,
+        300,
+        "Dog"
+    )
+
+    make_button(
+        "Choose Dog",
+        585,
+        450,
+        lambda: choose_pet("Dog"),
+        "#D58A5D"
+    )
+
+def draw_preview(
+    x,
+    y,
+    pet
+):
+    data = pets[pet]
+
+    canvas.create_oval(
+        x - 90,
+        y - 80,
+        x + 90,
+        y + 100,
+        fill=data["body"],
+        outline=data["dark"],
+        width=5
+    )
+
+    if pet == "Cat":
+        canvas.create_polygon(
+            x - 65,
+            y - 70,
+            x - 85,
+            y - 155,
+            x - 15,
+            y - 95,
+            fill=data["body"],
+            outline=data["dark"],
+            width=4
+        )
+
+        canvas.create_polygon(
+            x + 15,
+            y - 95,
+            x + 85,
+            y - 155,
+            x + 65,
+            y - 70,
+            fill=data["body"],
+            outline=data["dark"],
+            width=4
+        )
+    else:
+        canvas.create_oval(
+            x - 110,
+            y - 60,
+            x - 45,
+            y + 70,
+            fill=data["dark"],
+            outline=""
+        )
+
+        canvas.create_oval(
+            x + 45,
+            y - 60,
+            x + 110,
+            y + 70,
+            fill=data["dark"],
+            outline=""
+        )
+
+    canvas.create_oval(
+        x - 55,
+        y - 20,
+        x - 30,
+        y + 10,
+        fill="#24212B",
+        outline=""
+    )
+
+    canvas.create_oval(
+        x + 30,
+        y - 20,
+        x + 55,
+        y + 10,
+        fill="#24212B",
+        outline=""
+    )
+
+def name_screen():
+    global current_screen
+
+    current_screen = "name"
+
+    clear_screen()
+
+    canvas.create_text(
+        450,
+        70,
+        text="✏️ Name Your Pet",
+        font=("Arial", 34, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_pet(
+        450,
+        300,
+        0.65
+    )
+
+    canvas.create_text(
+        450,
+        450,
+        text="What would you like to call your pet?",
+        font=("Arial", 17),
+        fill="#5D527A"
+    )
+
+    entry = tk.Entry(
+        root,
+        font=("Arial", 18),
+        justify="center"
+    )
+
+    entry.place(
+        x=300,
+        y=480,
+        width=300,
+        height=40
+    )
+
+    entry.insert(
+        0,
+        pet_name if pet_name != "Pet" else selected_pet
+    )
+
+    entry.focus()
+
+    def continue_to_dress():
+        global pet_name
+
+        name = entry.get().strip()
+
+        if name:
+            pet_name = name
+        else:
+            pet_name = selected_pet
+
+        entry.destroy()
+
+        dress_screen()
+
+    make_button(
+        "Continue →",
+        380,
+        540,
+        continue_to_dress,
+        "#8D72E1"
+    )
+
+def choose_outfit(value):
+    global outfit
+
+    outfit = value
+
+    draw_pet(
+        450,
+        300,
+        0.75
+    )
+
+def dress_screen():
+    global current_screen
+
+    current_screen = "dress"
+
+    clear_screen()
+
+    canvas.create_text(
+        450,
+        50,
+        text=f"👗 Dress Up {pet_name}",
+        font=("Arial", 30, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_pet(
+        450,
+        300,
+        0.75
+    )
+
+    canvas.create_text(
+        450,
+        425,
+        text="Choose an outfit:",
+        font=("Arial", 17, "bold"),
+        fill="#5D527A"
+    )
+
+    positions = [
+        70,
+        235,
+        400,
+        565,
+        730
     ]
 
-    for pupil, base_x, base_y in eyes:
-        dx = mouse_x - base_x
-        dy = mouse_y - base_y
-
-        distance = math.sqrt(
-            dx * dx + dy * dy
+    for i, item in enumerate(outfits):
+        make_button(
+            item,
+            positions[i],
+            465,
+            lambda value=item: choose_outfit(value),
+            "#D76BE8"
         )
 
-        if distance > 1:
-            dx /= distance
-            dy /= distance
+    make_button(
+        "✨ DONE!",
+        385,
+        555,
+        home_screen,
+        "#55B5E8"
+    )
 
-        max_move = 8
+def rename_screen():
+    global current_screen
 
-        target_x = base_x + dx * max_move
-        target_y = base_y + dy * max_move
+    current_screen = "rename"
 
-        coords = canvas.coords(pupil)
+    clear_screen()
 
-        current_x = (coords[0] + coords[2]) / 2
-        current_y = (coords[1] + coords[3]) / 2
+    canvas.create_text(
+        450,
+        70,
+        text="✏️ Rename Your Pet",
+        font=("Arial", 34, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_pet(
+        450,
+        300,
+        0.65
+    )
+
+    canvas.create_text(
+        450,
+        450,
+        text=f"Current name: {pet_name}",
+        font=("Arial", 17, "bold"),
+        fill="#5D527A"
+    )
+
+    entry = tk.Entry(
+        root,
+        font=("Arial", 18),
+        justify="center"
+    )
+
+    entry.place(
+        x=300,
+        y=480,
+        width=300,
+        height=40
+    )
+
+    entry.insert(
+        0,
+        pet_name
+    )
+
+    entry.focus()
+
+    entry.select_range(
+        0,
+        tk.END
+    )
+
+    def save_name():
+        global pet_name
+
+        new_name = entry.get().strip()
+
+        if new_name:
+            pet_name = new_name
+
+        entry.destroy()
+
+        home_screen()
+
+    def cancel():
+        entry.destroy()
+        home_screen()
+
+    make_button(
+        "💾 Save Name",
+        365,
+        540,
+        save_name,
+        "#E89B5B"
+    )
+
+    make_button(
+        "← Cancel",
+        520,
+        540,
+        cancel,
+        "#8D72E1"
+    )
+
+def home_screen():
+    global current_screen
+
+    current_screen = "home"
+
+    clear_screen()
+
+    canvas.create_text(
+        450,
+        35,
+        text=f"🏠 {pet_name}'s Home",
+        font=("Arial", 28, "bold"),
+        fill="#4A3F6B"
+    )
+
+    draw_pet()
+
+    draw_stat(
+        "🍎 Hunger",
+        hunger,
+        60,
+        150,
+        "#69C76B"
+    )
+
+    draw_stat(
+        "😊 Happiness",
+        happiness,
+        60,
+        240,
+        "#FF82B2"
+    )
+
+    draw_stat(
+        "⚡ Energy",
+        energy,
+        60,
+        330,
+        "#FFD75E"
+    )
+
+    make_button(
+        "🍎 Feed",
+        240,
+        540,
+        feed,
+        "#65B96E"
+    )
+
+    make_button(
+        "🎮 Play",
+        355,
+        540,
+        play,
+        "#6099E8"
+    )
+
+    make_button(
+        "👗 Dress",
+        470,
+        540,
+        dress_screen,
+        "#D76BE8"
+    )
+
+    make_button(
+        "✏️ Rename",
+        585,
+        540,
+        rename_screen,
+        "#E89B5B"
+    )
+
+    make_button(
+        "🔄 Change Pet",
+        720,
+        540,
+        selection_screen,
+        "#8D72E1"
+    )
+
+def draw_stat(
+    label,
+    value,
+    x,
+    y,
+    color
+):
+    canvas.create_text(
+        x + 60,
+        y,
+        text=label,
+        font=("Arial", 14, "bold"),
+        fill="#4A3F6B"
+    )
+
+    canvas.create_rectangle(
+        x,
+        y + 20,
+        x + 140,
+        y + 45,
+        fill="#DDD5E8",
+        outline=""
+    )
+
+    canvas.create_rectangle(
+        x,
+        y + 20,
+        x + (1.4 * value),
+        y + 45,
+        fill=color,
+        outline=""
+    )
+
+    canvas.create_text(
+        x + 70,
+        y + 58,
+        text=f"{value}/100",
+        font=("Arial", 11, "bold"),
+        fill="#5D527A"
+    )
+
+def feed():
+    global hunger
+    global happiness
+
+    if hunger >= 100:
+        show_message(
+            "I'm already full! 😋"
+        )
+        return
+
+    hunger = min(
+        100,
+        hunger + 20
+    )
+
+    happiness = min(
+        100,
+        happiness + 5
+    )
+
+    show_message(
+        f"Yum! {pet_name} loves the food! 🍎",
+        "#65A65D"
+    )
+
+    food = canvas.create_text(
+        450,
+        150,
+        text=random.choice(
+            [
+                "🍎",
+                "🥕",
+                "🍓",
+                "🍪",
+                "🥩"
+            ]
+        ),
+        font=("Arial", 30),
+        tags="food"
+    )
+
+    def animate_food(step=0):
+        if step >= 15:
+            canvas.delete(food)
+            return
 
         canvas.move(
-            pupil,
-            target_x - current_x,
-            target_y - current_y
+            food,
+            0,
+            8
         )
 
-def mouse_enter(event):
-    if sleeping:
-        return
-
-    expression_happy()
-    follow_mouse(event)
-
-def mouse_leave(event):
-    if not sleeping:
-        expression_normal()
-
-    reset_pupils()
-
-def reset_pupils():
-    canvas.coords(
-        pupil_left,
-        143, 215,
-        166, 247
-    )
-
-    canvas.coords(
-        pupil_right,
-        258, 215,
-        281, 247
-    )
-
-def tongue_animation():
-    global tongue_out
-
-    tongue_out = True
-
-    show(tongue)
-    show(tongue_line)
-
-    root.after(
-        900,
-        hide_tongue
-    )
-
-def hide_tongue():
-    global tongue_out
-
-    tongue_out = False
-
-    hide(tongue)
-    hide(tongue_line)
-
-def heart(x, y):
-    item = canvas.create_text(
-        x,
-        y,
-        text="♥",
-        fill=random.choice([
-            PINK,
-            RED,
-            "#C49BFF"
-        ]),
-        font=(
-            "Arial",
-            random.randint(16, 24),
-            "bold"
+        root.after(
+            40,
+            lambda: animate_food(step + 1)
         )
-    )
 
-    animate_heart(item, 0)
+    animate_food()
 
-def animate_heart(item, step):
-    if step >= 35:
-        canvas.delete(item)
+def play():
+    global happiness
+    global energy
+
+    if energy < 15:
+        show_message(
+            "I'm too tired to play... 😴",
+            "#8A719E"
+        )
         return
 
+    happiness = min(
+        100,
+        happiness + 20
+    )
+
+    energy = max(
+        0,
+        energy - 12
+    )
+
+    show_message(
+        f"{pet_name} is having fun! 🎮",
+        "#5A83D6"
+    )
+
+    jump(0)
+
+def jump(frame):
+    if frame >= 20:
+        return
+
+    if frame < 10:
+        movement = -7
+    else:
+        movement = 7
+
     canvas.move(
-        item,
-        random.uniform(-0.4, 0.4),
-        -1.7
-    )
-
-    root.after(
-        40,
-        lambda: animate_heart(item, step + 1)
-    )
-
-def special_reaction(event=None):
-    expression_happy()
-    tongue_animation()
-
-    reset_pupils()
-
-    canvas.move(
-        pupil_left,
-        15,
-        0
-    )
-
-    canvas.move(
-        pupil_right,
-        -15,
-        0
-    )
-
-    heart(130, 180)
-    heart(290, 170)
-    heart(210, 130)
-
-    root.after(
-        900,
-        finish_special_reaction
-    )
-
-def finish_special_reaction():
-    reset_pupils()
-    expression_normal()
-
-def animate_tail():
-    global tail_phase
-
-    tail_phase += 0.15
-
-    wag = math.sin(tail_phase) * 18
-
-    canvas.coords(
-        tail,
-        320, 350,
-        370 + wag, 315,
-        385 + wag, 270,
-        365 + wag, 235
-    )
-
-    canvas.coords(
-        tail_tip,
-        350 + wag,
-        220,
-        385 + wag,
-        255
+        "pet",
+        0,
+        movement
     )
 
     root.after(
         35,
-        animate_tail
+        lambda: jump(frame + 1)
     )
 
-def idle_animation():
-    global idle_phase
+def decay():
+    global hunger
+    global happiness
+    global energy
 
-    idle_phase += 0.055
+    hunger = max(
+        0,
+        hunger - 1
+    )
 
-    bounce = math.sin(idle_phase) * 1.2
+    happiness = max(
+        0,
+        happiness - 1
+    )
 
-    for item in [
-        body,
-        belly,
-        ear_left,
-        ear_right,
-        inner_left,
-        inner_right,
-        foot_left,
-        foot_right,
-        paw_left,
-        paw_right,
-        eye_left,
-        eye_right,
-        pupil_left,
-        pupil_right,
-        highlight_left,
-        highlight_right,
-        cheek_left,
-        cheek_right,
-        mouth_normal,
-        mouth_happy,
-        mouth_sad,
-        tongue,
-        tongue_line,
-        collar,
-        bell
-    ]:
-        canvas.move(
-            item,
-            0,
-            bounce * 0.04
-        )
+    energy = min(
+        100,
+        energy + 1
+    )
+
+    if current_screen == "home":
+        home_screen()
 
     root.after(
-        50,
-        idle_animation
+        7000,
+        decay
     )
 
-def jump():
-    global jumping
+selection_screen()
 
-    if jumping or sleeping:
-        return
-
-    jumping = True
-
-    animate_jump(0)
-
-def animate_jump(frame):
-    global jumping
-
-    if frame >= 30:
-        jumping = False
-        return
-
-    if frame < 15:
-        movement = -4
-    else:
-        movement = 4
-
-    pet_parts = [
-        body,
-        belly,
-        ear_left,
-        ear_right,
-        inner_left,
-        inner_right,
-        foot_left,
-        foot_right,
-        paw_left,
-        paw_right,
-        eye_left,
-        eye_right,
-        pupil_left,
-        pupil_right,
-        highlight_left,
-        highlight_right,
-        cheek_left,
-        cheek_right,
-        mouth_normal,
-        mouth_happy,
-        mouth_sad,
-        tongue,
-        tongue_line,
-        collar,
-        bell,
-        tail,
-        tail_tip
-    ]
-
-    for item in pet_parts:
-        canvas.move(
-            item,
-            0,
-            movement
-        )
-
-    root.after(
-        30,
-        lambda: animate_jump(frame + 1)
-    )
-
-def sleep():
-    global sleeping
-
-    if sleeping:
-        return
-
-    sleeping = True
-
-    expression_normal()
-    close_eyes()
-
-    canvas.itemconfigure(
-        zzz,
-        state=tk.NORMAL
-    )
-
-    sleep_animation(0)
-
-def sleep_animation(frame):
-    if not sleeping:
-        return
-
-    y = 145 - math.sin(frame * 0.08) * 10
-
-    canvas.coords(
-        zzz,
-        310,
-        y
-    )
-
-    root.after(
-        80,
-        lambda: sleep_animation(frame + 1)
-    )
-
-def wake():
-    global sleeping
-
-    sleeping = False
-
-    open_eyes()
-    hide(zzz)
-    expression_happy()
-
-    root.after(
-        1000,
-        expression_normal
-    )
-
-def random_behavior():
-    if sleeping:
-        root.after(
-            random.randint(5000, 9000),
-            random_behavior
-        )
-        return
-
-    action = random.choice([
-        "heart",
-        "heart",
-        "jump",
-        "happy",
-        "tongue",
-        "nothing",
-        "nothing"
-    ])
-
-    if action == "heart":
-        heart(
-            random.randint(140, 280),
-            random.randint(120, 220)
-        )
-
-    elif action == "jump":
-        jump()
-
-    elif action == "happy":
-        expression_happy()
-
-        root.after(
-            1000,
-            expression_normal
-        )
-
-    elif action == "tongue":
-        tongue_animation()
-
-    root.after(
-        random.randint(4000, 9000),
-        random_behavior
-    )
-
-def start_drag(event):
-    global drag_x, drag_y
-
-    drag_x = event.x
-    drag_y = event.y
-
-def drag(event):
-    x = root.winfo_x() + event.x - drag_x
-    y = root.winfo_y() + event.y - drag_y
-
-    root.geometry(
-        f"+{x}+{y}"
-    )
-
-menu = tk.Menu(
-    root,
-    tearoff=False,
-    bg="#272139",
-    fg="white",
-    activebackground="#7058D9",
-    activeforeground="white"
+root.after(
+    7000,
+    decay
 )
-
-menu.add_command(
-    label="❤️ Give Mochi Love",
-    command=lambda: (
-        heart(210, 180),
-        expression_happy()
-    )
-)
-
-menu.add_command(
-    label="🦘 Make Mochi Jump",
-    command=jump
-)
-
-menu.add_command(
-    label="😛 Cheeky Mode",
-    command=special_reaction
-)
-
-menu.add_separator()
-
-menu.add_command(
-    label="😴 Sleep",
-    command=sleep
-)
-
-menu.add_command(
-    label="☀ Wake Up",
-    command=wake
-)
-
-def show_menu(event):
-    try:
-        menu.tk_popup(
-            event.x_root,
-            event.y_root
-        )
-    finally:
-        menu.grab_release()
-
-canvas.bind(
-    "<Motion>",
-    follow_mouse
-)
-
-canvas.bind(
-    "<Enter>",
-    mouse_enter
-)
-
-canvas.bind(
-    "<Leave>",
-    mouse_leave
-)
-
-canvas.bind(
-    "<Double-Button-1>",
-    special_reaction
-)
-
-canvas.bind(
-    "<ButtonPress-1>",
-    start_drag
-)
-
-canvas.bind(
-    "<B1-Motion>",
-    drag
-)
-
-canvas.bind(
-    "<Button-3>",
-    show_menu
-)
-
-schedule_blink()
-animate_tail()
-idle_animation()
-random_behavior()
 
 root.mainloop()
